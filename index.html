@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A lightweight parametric 3D CAD viewer with DXF and PDF drawing export.">
+  <title>Forma — CAD Export Studio</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0c1118;--panel:#121a23;--line:#293542;--muted:#96a4b2;--text:#eaf0f6;--lime:#c0f574;--blue:#7e9eff}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 83% -15%,#203148 0,transparent 40%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+    .app{max-width:1450px;margin:auto;padding:26px 30px 34px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}.brand{display:flex;align-items:center;gap:12px}.mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#d2ff90,#7dbd48);color:#15200f;display:grid;place-items:center;font-size:17px;font-weight:900}.eyebrow{color:var(--lime);font-size:10px;text-transform:uppercase;letter-spacing:.18em;font-weight:700}.brand h1{font-size:18px;margin:2px 0}.top-right{font-size:11px;color:#b3c1cd;border:1px solid #34404c;border-radius:99px;padding:7px 12px}
+    .intro{margin-bottom:20px}.intro h2{font-size:27px;letter-spacing:-.04em;margin:0 0 4px}.intro p{color:var(--muted);margin:0}.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px}.panel{border:1px solid var(--line);border-radius:16px;background:linear-gradient(155deg,#151f2a,#10171f);box-shadow:0 20px 55px #0003}.sidebar{padding:19px}.section-title{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#c3d0db;margin:0 0 16px}.field{margin:15px 0}.field label{display:block;font-size:12px;color:#c8d3dd;margin-bottom:7px}.field select,.field input{width:100%;background:#0b121a;color:var(--text);border:1px solid #344250;border-radius:9px;padding:10px 11px;font:inherit}    .field-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.field input{font-variant-numeric:tabular-nums}.helper{font-size:10px;color:#91a0ad;margin:7px 0 0}.divider{height:1px;background:var(--line);margin:19px 0}.button{width:100%;border:0;border-radius:9px;padding:11px 12px;margin:5px 0;background:var(--lime);color:#19220f;font:700 12px/1.2 Inter,ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:filter .15s,transform .15s}.button:hover{filter:brightness(1.08);transform:translateY(-1px)}.button.secondary{color:#d7e0e8;background:#202c38;border:1px solid #384756}.message{min-height:15px;margin-top:6px;color:#b8d9a1;font-size:10px}
+    .viewport{height:530px;position:relative;overflow:hidden}#scene{width:100%;height:100%;display:block}.scene-label{position:absolute;top:16px;left:18px;pointer-events:none}.scene-label h3{font-size:13px;margin:0}.scene-label p{font-size:10px;color:#9aa9b7;margin:4px 0}.view-chip{position:absolute;top:15px;right:16px;padding:6px 10px;border:1px solid #3c4a58;border-radius:99px;background:#0b1119bb;color:#c2ced8;font-size:10px}.axes{position:absolute;bottom:16px;left:18px;color:#a9b5c0;font-size:10px;display:flex;gap:13px}.axis-x{color:#ff8585}.axis-y{color:#a6e781}.axis-z{color:#82adff}.legend-info{position:absolute;bottom:16px;right:17px;color:#8f9daa;font-size:10px}.notice{margin-top:14px;border:1px solid #584831;background:#211c15;border-radius:10px;padding:11px 12px;color:#e5c992;font-size:10px;line-height:1.55}.notice strong{color:#f2d89e}.bottom{margin-top:15px;color:#8794a2;font-size:10px;display:flex;justify-content:space-between}
+    @media(max-width:830px){.app{padding:18px 14px}.layout{grid-template-columns:1fr}.viewport{height:430px}.sidebar{order:2}.intro h2{font-size:24px}.top-right{display:none}}@media(max-width:450px){.field-grid{gap:7px}.viewport{height:360px}.bottom{display:block}}
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","jspdf":"https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.es.min.js"}}
+  </script>
+</head>
+<body>
+  <main class="app">
+    <header class="top"><div class="brand"><div class="mark">F</div><div><div class="eyebrow">Parametric design tool</div><h1>Forma CAD Studio</h1></div></div><div class="top-right">Millimeters · 3D preview</div></header>
+    <section class="intro"><h2>Shape it. See it. Share it.</h2><p>Adjust a simple parametric part, orbit the model, then export a technical drawing.</p></section>
+    <div class="layout">
+      <aside class="panel sidebar">
+        <h3 class="section-title">Part parameters</h3>
+        <div class="field"><label for="shape">Primitive</label><select id="shape"><option value="box">Rectangular block</option><option value="cylinder">Cylinder</option></select></div>
+        <div class="field-grid" id="boxFields">
+          <div class="field"><label for="width">Width (mm)</label><input id="width" type="number" min="5" max="500" step="1" value="80"></div>
+          <div class="field"><label for="depth">Depth (mm)</label><input id="depth" type="number" min="5" max="500" step="1" value="50"></div>
+        </div>
+        <div class="field-grid">
+          <div class="field"><label for="height">Height (mm)</label><input id="height" type="number" min="5" max="500" step="1" value="30"></div>
+          <div class="field" id="radiusField" hidden><label for="radius">Radius (mm)</label><input id="radius" type="number" min="2.5" max="250" step="1" value="25"></div>
+        </div>
+        <p class="helper">Dimensions are clamped to a practical range for drawing export.</p>
+        <div class="divider"></div>
+        <h3 class="section-title">Drawing export</h3>
+        <button class="button" id="exportDxf">Download DXF drawing</button>
+        <button class="button secondary" id="exportPdf">Download PDF drawing</button>
+        <div class="message" id="message" role="status" aria-live="polite"></div>
+        <div class="notice"><strong>DWG note:</strong> This project exports open DXF and PDF files. DWG is a proprietary format; creating or converting DWG requires a compatible licensed CAD library, which is not included.</div>
+      </aside>
+      <section class="panel viewport">
+        <div class="scene-label"><h3>Model preview</h3><p>Orbit · pan with right mouse · scroll to zoom</p></div>
+        <div class="view-chip" id="dimensions">80 × 50 × 30 mm</div>
+        <canvas id="scene"></canvas>
+        <div class="axes"><span class="axis-x">X</span><span class="axis-y">Y</span><span class="axis-z">Z</span><span>· Grid: 10 mm</span></div>
+        <div class="legend-info">ORTHOGRAPHIC PROJECTION</div>
+      </section>
+    </div>
+    <footer class="bottom"><span>Forma · Lightweight parametric CAD demo</span><span>Exports are 2D orthographic drawings, not editable 3D solids.</span></footer>
+  </main>
+  <script type="module">
+    import * as THREE from 'three';
+    import { jsPDF } from 'jspdf';
+
+    const canvas = document.querySelector('#scene');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setClearColor(0x0c1118, 0);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 1000);
+    camera.position.set(160, 140, 180);
+    scene.add(new THREE.HemisphereLight(0xdce9ff, 0x253044, 2.2));
+    const light = new THREE.DirectionalLight(0xffffff, 2.5); light.position.set(-100, 160, 120); scene.add(light);
+    const grid = new THREE.GridHelper(400, 40, 0x425263, 0x263542);
+    grid.position.y = -0.5; scene.add(grid);
+    const axes = new THREE.AxesHelper(55); scene.add(axes);
+    const model = new THREE.Group(); scene.add(model);
+    const material = new THREE.MeshStandardMaterial({ color: 0xa6d86d, metalness: 0.18, roughness: 0.34 });
+    let mesh;
+
+    function readDimensions() {
+      const clampField = (id, min, max) => {
+        const el = document.getElementById(id);
+        let value = Number(el.value);
+        if (!Number.isFinite(value)) value = min;
+        value = Math.max(min, Math.min(max, value));
+        el.value = String(value);
+        return value;
+      };
+      const shape = document.querySelector('#shape').value;
+      const height = clampField('height', 5, 500);
+      if (shape === 'cylinder') return { shape, height, radius: clampField('radius', 2.5, 250), width: 0, depth: 0 };
+      return { shape, height, width: clampField('width', 5, 500), depth: clampField('depth', 5, 500), radius: 0 };
+    }
+    const cameraTarget = new THREE.Vector3();
+    function rebuild() {
+      const d = readDimensions();
+      if (mesh) { model.remove(mesh); mesh.geometry.dispose(); }
+      const geometry = d.shape === 'cylinder'
+        ? new THREE.CylinderGeometry(d.radius, d.radius, d.height, 64)
+        : new THREE.BoxGeometry(d.width, d.height, d.depth);
+      mesh = new THREE.Mesh(geometry, material);
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), new THREE.LineBasicMaterial({ color: 0xe6ffc5, transparent: true, opacity: 0.55 }));
+      mesh.add(edges); model.add(mesh);
+      const max = d.shape === 'cylinder' ? d.radius * 2 : Math.max(d.width, d.depth);
+      document.querySelector('#dimensions').textContent = d.shape === 'cylinder'
+        ? `Ø ${d.radius * 2} × ${d.height} mm`
+        : `${d.width} × ${d.depth} × ${d.height} mm`;
+      const fit = Math.max(max, d.height) * 2.6;
+      orbit.minDistance = Math.max(max, d.height) * 0.8;
+      orbit.maxDistance = Math.max(max, d.height) * 20;
+      orbit.distance = Math.max(orbit.minDistance, Math.min(orbit.maxDistance, fit * Math.hypot(1, 0.86, 1.1)));
+      cameraTarget.set(0, 0, 0);
+      updateCamera();
+    }
+    document.querySelectorAll('#shape,#width,#depth,#height,#radius').forEach(el => el.addEventListener('input', () => {
+      const cylinder = document.querySelector('#shape').value === 'cylinder';
+      document.querySelector('#boxFields').hidden = cylinder;
+      document.querySelector('#radiusField').hidden = !cylinder;
+      rebuild();
+    }));
+
+    const orbit = { down: false, button: 0, x: 0, y: 0, yaw: 0.73, pitch: 0.58, distance: 1, minDistance: 1, maxDistance: 10000 };
+    function updateCamera() {
+      orbit.pitch = Math.max(0.12, Math.min(1.42, orbit.pitch));
+      camera.position.set(
+        cameraTarget.x + orbit.distance * Math.sin(orbit.yaw) * Math.cos(orbit.pitch),
+        cameraTarget.y + orbit.distance * Math.sin(orbit.pitch),
+        cameraTarget.z + orbit.distance * Math.cos(orbit.yaw) * Math.cos(orbit.pitch)
+      );
+      camera.lookAt(cameraTarget);
+    }
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('pointerdown', e => { orbit.down = true; orbit.button = e.button; orbit.x = e.clientX; orbit.y = e.clientY; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => {
+      if (!orbit.down) return;
+      const dx = e.clientX - orbit.x, dy = e.clientY - orbit.y;
+      if (orbit.button === 2) {
+        const pan = orbit.distance * 0.0014;
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+        cameraTarget.addScaledVector(right, -dx * pan);
+        cameraTarget.addScaledVector(up, dy * pan);
+        camera.position.addScaledVector(right, -dx * pan);
+        camera.position.addScaledVector(up, dy * pan);
+        camera.lookAt(cameraTarget);
+      } else {
+        orbit.yaw -= dx * 0.008; orbit.pitch += dy * 0.006; updateCamera();
+      }
+      orbit.x = e.clientX; orbit.y = e.clientY;
+    });
+    canvas.addEventListener('pointerup', () => { orbit.down = false; });
+    canvas.addEventListener('wheel', e => { orbit.distance = Math.max(orbit.minDistance, Math.min(orbit.maxDistance, orbit.distance * Math.exp(e.deltaY * 0.001))); updateCamera(); }, { passive: true });
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      renderer.setSize(rect.width, rect.height, false);
+      camera.aspect = rect.width / rect.height;
+      camera.updateProjectionMatrix();
+    }
+    new ResizeObserver(resize).observe(canvas); resize(); rebuild();
+    const animate = () => { renderer.render(scene, camera); requestAnimationFrame(animate); };
+    requestAnimationFrame(animate);
+
+    function views() {
+      const d = readDimensions();
+      if (d.shape === 'cylinder') {
+        return [
+          { title: 'FRONT', x: -d.radius, y: -d.height / 2, w: d.radius * 2, h: d.height, circle: false },
+          { title: 'TOP', x: d.radius * 1.8, y: -d.radius, w: d.radius * 2, h: d.radius * 2, circle: true },
+          { title: 'SIDE', x: -d.radius, y: -d.height / 2 - d.radius * 2, w: d.radius * 2, h: d.height, circle: false }
+        ];
+      }
+      return [
+        { title: 'FRONT', x: -d.width / 2, y: -d.height / 2, w: d.width, h: d.height },
+        { title: 'TOP', x: d.width * 0.9, y: -d.depth / 2, w: d.width, h: d.depth },
+        { title: 'SIDE', x: -d.width / 2, y: -d.height / 2 - d.depth * 1.2, w: d.depth, h: d.height }
+      ];
+    }
+    function dxfText() {
+      const d = readDimensions();
+      const entities = [];
+      const line = (x1, y1, x2, y2) => entities.push(`0\nLINE\n8\n0\n10\n${x1}\n20\n${y1}\n30\n0\n11\n${x2}\n21\n${y2}\n31\n0\n`);
+      const circle = (cx, cy, r) => entities.push(`0\nCIRCLE\n8\n0\n10\n${cx}\n20\n${cy}\n30\n0\n40\n${r}\n`);
+      const text = (x, y, value, height = 4) => entities.push(`0\nTEXT\n8\n0\n10\n${x}\n20\n${y}\n30\n0\n40\n${height}\n1\n${value}\n`);
+      for (const v of views()) {
+        text(v.x, v.y + v.h + 8, v.title);
+        if (v.circle) circle(v.x + v.w / 2, v.y + v.h / 2, v.w / 2);
+        else {
+          line(v.x, v.y, v.x + v.w, v.y); line(v.x + v.w, v.y, v.x + v.w, v.y + v.h);
+          line(v.x + v.w, v.y + v.h, v.x, v.y + v.h); line(v.x, v.y + v.h, v.x, v.y);
+        }
+      }
+      const title = d.shape === 'cylinder' ? `CYLINDER DIA ${d.radius * 2} HEIGHT ${d.height} MM` : `BLOCK ${d.width} X ${d.depth} X ${d.height} MM`;
+      text(-d.width / 2, -d.height / 2 - d.depth * 2 - 22, title, 5);
+      return `0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n${entities.join('')}0\nENDSEC\n0\nEOF\n`;
+    }
+    function download(name, content, type) {
+      const url = URL.createObjectURL(new Blob([content], { type }));
+      const link = document.createElement('a'); link.href = url; link.download = name; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function nameBase() { return document.querySelector('#shape').value === 'cylinder' ? 'forma-cylinder' : 'forma-block'; }
+    document.querySelector('#exportDxf').addEventListener('click', () => {
+      download(`${nameBase()}.dxf`, dxfText(), 'application/dxf');
+      document.querySelector('#message').textContent = 'DXF drawing downloaded (millimeter units).';
+    });
+    document.querySelector('#exportPdf').addEventListener('click', () => {
+      const d = readDimensions();
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      pdf.setFont('helvetica', 'bold'); pdf.setFontSize(16); pdf.text('FORMA CAD STUDIO — TECHNICAL DRAWING', 16, 18);
+      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9);
+      const subtitle = d.shape === 'cylinder' ? `Cylinder | diameter ${d.radius * 2} mm | height ${d.height} mm` : `Rectangular block | ${d.width} × ${d.depth} × ${d.height} mm`;
+      pdf.text(subtitle, 16, 25);
+      const drawingViews = views();
+      const minX = Math.min(...drawingViews.map(view => view.x));
+      const minY = Math.min(...drawingViews.map(view => view.y));
+      const maxX = Math.max(...drawingViews.map(view => view.x + view.w));
+      const maxY = Math.max(...drawingViews.map(view => view.y + view.h));
+      const scale = Math.min(0.55, 264 / (maxX - minX), 118 / (maxY - minY));
+      const originX = (297 - (maxX - minX) * scale) / 2;
+      const originY = 50;
+      for (const v of drawingViews) {
+        const x = originX + (v.x - minX) * scale;
+        const y = originY + (maxY - v.y - v.h) * scale;
+        const w = v.w * scale, h = v.h * scale;
+        pdf.setLineWidth(0.35); pdf.setDrawColor(31, 54, 72);
+        if (v.circle) pdf.circle(x + w / 2, y + h / 2, w / 2);
+        else pdf.rect(x, y, w, h);
+        pdf.setFontSize(8); pdf.text(v.title, x, y - 3);
+      }
+      pdf.setFontSize(8); pdf.text('UNITS: mm   |   ORTHOGRAPHIC PROJECTIONS   |   FOR REFERENCE', 16, 194);
+      pdf.save(`${nameBase()}.pdf`);
+      document.querySelector('#message').textContent = 'PDF technical drawing downloaded.';
+    });
+  </script>
+</body>
+</html>
